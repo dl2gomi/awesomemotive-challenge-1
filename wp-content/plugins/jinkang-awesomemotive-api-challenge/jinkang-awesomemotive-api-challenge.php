@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Jin Kang Awesomemotive API Challenge
- * Description: Custom plugin for the API Challenge task of Awesome Motive.
+ * Description: Retrieves remote data, exposes it via AJAX with hourly cache, provides a Gutenberg block, WP-CLI command, and an admin page.
  * Version: 1.0.0
  * Author: Jin Kang
  * Text Domain: jinkang-awesomemotive-api-challenge
@@ -18,7 +18,13 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit; // No direct access.
 }
 
-// Example hook.
-add_action( 'init', function() {
-    error_log( 'Jin Kang Awesomemotive API Challenge plugin loaded.' );
+// Autoloader (Composer)
+require_once __DIR__ . '/vendor/autoload.php';
+
+use Jinkang\AwesomemotiveApiChallenge\Plugin;
+
+// Bootstrap the plugin
+add_action('plugins_loaded', function () {
+    load_plugin_textdomain('jinkang-awesomemotive-api-challenge', false, dirname(plugin_basename(__FILE__)) . '/languages');
+    Plugin::instance(__FILE__);
 });

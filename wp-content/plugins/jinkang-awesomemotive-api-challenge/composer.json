@@ -1,0 +1,14 @@
+{
+    "name": "jinkang/awesomemotive-api-challenge",
+    "description": "Modern WordPress plugin for the Awesome Motive API Challenge",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "autoload": {
+      "psr-4": {
+        "Jinkang\\AwesomemotiveApiChallenge\\": "src/"
+      }
+    },
+    "require": {
+      "php": ">=7.4"
+    }
+  }
