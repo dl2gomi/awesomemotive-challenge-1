@@ -1,0 +1,15 @@
+.jk-api-table table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 1rem;
+}
+.jk-api-table th,
+.jk-api-table td {
+    border: 1px solid #ddd;
+    padding: 8px;
+    text-align: left;
+}
+.jk-api-table thead {
+    background: #f8f9f9;
+}
+  
