@@ -45,9 +45,8 @@ final class Plugin
 
     public function register_block(): void
     {
-        register_block_type($this->path('assets/block'));
-
-        wp_register_script('jk-block-runtime', '', [], false, true);
+        // Register runtime configuration script
+        wp_register_script('jk-block-runtime', false, [], false, false);
         wp_add_inline_script('jk-block-runtime', sprintf(
             'window.JK_API_CHALLENGE = %s;',
             wp_json_encode([
@@ -55,6 +54,64 @@ final class Plugin
                 'action'  => 'jk_api_challenge_fetch',
                 'nonce'   => wp_create_nonce('jk_public_ajax'),
             ])
-        ));
+        ), 'before');
+
+        // Register block with runtime script as dependency
+        $asset_file = $this->path('build/index.asset.php');
+        $asset = file_exists($asset_file) ? include $asset_file : ['dependencies' => [], 'version' => '1.0.0'];
+        
+        wp_register_script(
+            'jk-block-editor-script',
+            $this->url('build/index.js'),
+            array_merge($asset['dependencies'], ['jk-block-runtime']),
+            $asset['version'],
+            false
+        );
+        
+        // Enqueue runtime script in editor
+        add_action('enqueue_block_editor_assets', function() {
+            wp_enqueue_script('jk-block-runtime');
+        });
+
+        $view_asset_file = $this->path('build/view.asset.php');
+        $view_asset = file_exists($view_asset_file) ? include $view_asset_file : ['dependencies' => [], 'version' => '1.0.0'];
+        
+        wp_register_script(
+            'jk-block-view-script',
+            $this->url('build/view.js'),
+            array_merge($view_asset['dependencies'], ['jk-block-runtime']),
+            $view_asset['version'],
+            true
+        );
+
+        wp_register_style(
+            'jk-block-style',
+            $this->url('build/style-index.css'),
+            [],
+            '1.0.0'
+        );
+
+        register_block_type($this->path('block.json'), [
+            'render_callback' => [$this, 'render_block'],
+            'editor_script' => 'jk-block-editor-script',
+            'view_script' => 'jk-block-view-script',
+            'style' => 'jk-block-style',
+        ]);
+    }
+
+    public function render_block(array $attributes, string $content): string
+    {
+        // Ensure runtime script is enqueued on frontend
+        wp_enqueue_script('jk-block-runtime');
+        
+        $class = 'wp-block-jinkang-api-challenge-table';
+        $attributes_json = wp_json_encode($attributes);
+
+        return sprintf(
+            '<div class="%s" data-attributes="%s">%s</div>',
+            esc_attr($class),
+            esc_attr($attributes_json),
+            esc_html__('Loading data...', 'jinkang-awesomemotive-api-challenge')
+        );
     }
 }

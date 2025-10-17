@@ -1,13 +1,12 @@
 {
+    "$schema": "https://schemas.wp.org/trunk/block.json",
     "apiVersion": 3,
-    "name": "jinkang/awesomemotive-api-challenge-table",
+    "name": "jinkang/api-challenge-table",
     "title": "API Challenge Table (Jinkang)",
     "category": "widgets",
     "icon": "chart-bar",
     "description": "Displays remote API data from the Awesomemotive challenge.",
     "textdomain": "jinkang-awesomemotive-api-challenge",
-    "editorScript": "file:./build/index.js",
-    "style": "file:./build/style-index.css",
     "attributes": {
         "showId": { "type": "boolean", "default": true },
         "showFname": { "type": "boolean", "default": true },
@@ -17,3 +16,4 @@
     },
     "supports": { "html": false }
 }
+

@@ -14,6 +14,14 @@ class Endpoint
 
     public function handle(): void
     {
+        // Optional nonce verification - verify only if provided for added security
+        // but don't block if missing (per requirement: no authentication required)
+        if (isset($_REQUEST['_ajax_nonce'])) {
+            if (!wp_verify_nonce($_REQUEST['_ajax_nonce'], 'jk_public_ajax')) {
+                wp_send_json_error(['message' => __('Invalid security token.', 'jinkang-awesomemotive-api-challenge')], 403);
+            }
+        }
+
         $cached = Cache::get();
 
         if ($cached && !Cache::shouldForceRefresh()) {

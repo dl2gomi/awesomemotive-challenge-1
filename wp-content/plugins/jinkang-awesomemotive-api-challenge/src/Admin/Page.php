@@ -47,7 +47,8 @@ class Page
         check_admin_referer('jk_refresh_action');
         Cache::clear();
         Cache::forceNextRefresh();
-        wp_safe_redirect(add_query_arg('jk_refreshed', '1', menu_page_url('jk-api-challenge', false)));
+        $redirect_url = admin_url('admin.php?page=jk-api-challenge&jk_refreshed=1');
+        wp_safe_redirect($redirect_url);
         exit;
     }
 
@@ -59,61 +60,149 @@ class Page
 
         $data = Cache::get();
         $refreshed = isset($_GET['jk_refreshed']);
+        $ajax_url = admin_url('admin-ajax.php?action=jk_api_challenge_fetch');
 
         ?>
-        <div class="wrap">
-            <h1><?php echo esc_html__('Jin Kang – Awesomemotive API Challenge', 'jinkang-awesomemotive-api-challenge'); ?></h1>
-
-            <?php if ($refreshed) : ?>
-                <div class="notice notice-success is-dismissible">
-                    <p><?php echo esc_html__('Data refresh requested.', 'jinkang-awesomemotive-api-challenge'); ?></p>
+        <div class="wrap jk-admin-wrap">
+            <!-- Header Section -->
+            <div class="jk-header">
+                <div class="jk-header-logo">
+                    <span class="dashicons dashicons-chart-bar"></span>
+                    <h1><?php echo esc_html__('Jin Kang – API Challenge', 'jinkang-awesomemotive-api-challenge'); ?></h1>
                 </div>
-            <?php endif; ?>
-
-            <div class="jk-card">
-                <div class="jk-card-header">
-                    <h2><?php echo esc_html__('Cached Data', 'jinkang-awesomemotive-api-challenge'); ?></h2>
-                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                <div class="jk-header-actions">
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display: inline-block;">
                         <?php wp_nonce_field('jk_refresh_action'); ?>
                         <input type="hidden" name="action" value="jk_refresh_data" />
-                        <button class="button button-primary">
-                            <?php echo esc_html__('Refresh Now', 'jinkang-awesomemotive-api-challenge'); ?>
+                        <button type="submit" class="button button-primary jk-refresh-btn">
+                            <span class="dashicons dashicons-update"></span>
+                            <?php echo esc_html__('Refresh Data', 'jinkang-awesomemotive-api-challenge'); ?>
                         </button>
                     </form>
                 </div>
-
-                <?php if ($data) : ?>
-                    <h3><?php echo esc_html($data['title'] ?? ''); ?></h3>
-                    <table class="widefat fixed striped">
-                        <thead>
-                        <tr>
-                            <?php foreach (($data['headers'] ?? []) as $header) : ?>
-                                <th><?php echo esc_html($header); ?></th>
-                            <?php endforeach; ?>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <?php foreach (($data['rows'] ?? []) as $row) : ?>
-                            <tr>
-                                <td><?php echo esc_html((string) $row['id']); ?></td>
-                                <td><?php echo esc_html($row['fname']); ?></td>
-                                <td><?php echo esc_html($row['lname']); ?></td>
-                                <td><?php echo esc_html($row['email']); ?></td>
-                                <td><?php echo esc_html($row['date']); ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                <?php else : ?>
-                    <p><?php echo esc_html__('No cached data yet. Use the Refresh button to fetch.', 'jinkang-awesomemotive-api-challenge'); ?></p>
-                <?php endif; ?>
             </div>
 
-            <p class="description">
-                <?php echo esc_html__('AJAX endpoint: ', 'jinkang-awesomemotive-api-challenge'); ?>
-                <code><?php echo esc_html(admin_url('admin-ajax.php?action=jk_api_challenge_fetch')); ?></code>
-            </p>
+            <?php if ($refreshed) : ?>
+                <div class="notice notice-success is-dismissible">
+                    <p><?php echo esc_html__('✓ Data refresh requested. The next AJAX call will fetch fresh data.', 'jinkang-awesomemotive-api-challenge'); ?></p>
+                </div>
+            <?php endif; ?>
+
+            <div class="jk-content">
+                <!-- Settings Card -->
+                <div class="jk-card jk-settings-card">
+                    <div class="jk-card-header">
+                        <h2><?php echo esc_html__('API Endpoint Information', 'jinkang-awesomemotive-api-challenge'); ?></h2>
+                    </div>
+                    <div class="jk-card-body">
+                        <div class="jk-info-row">
+                            <div class="jk-info-label">
+                                <strong><?php echo esc_html__('AJAX Endpoint URL:', 'jinkang-awesomemotive-api-challenge'); ?></strong>
+                            </div>
+                            <div class="jk-info-value">
+                                <code class="jk-code-block"><?php echo esc_html($ajax_url); ?></code>
+                                <button type="button" class="button button-small jk-copy-btn" data-clipboard="<?php echo esc_attr($ajax_url); ?>">
+                                    <?php echo esc_html__('Copy', 'jinkang-awesomemotive-api-challenge'); ?>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="jk-info-row">
+                            <div class="jk-info-label">
+                                <strong><?php echo esc_html__('Cache Status:', 'jinkang-awesomemotive-api-challenge'); ?></strong>
+                            </div>
+                            <div class="jk-info-value">
+                                <?php if ($data) : ?>
+                                    <span class="jk-badge jk-badge-success"><?php echo esc_html__('Active', 'jinkang-awesomemotive-api-challenge'); ?></span>
+                                    <span class="jk-meta"><?php echo esc_html__('Data is cached (1 hour TTL)', 'jinkang-awesomemotive-api-challenge'); ?></span>
+                                <?php else : ?>
+                                    <span class="jk-badge jk-badge-warning"><?php echo esc_html__('Empty', 'jinkang-awesomemotive-api-challenge'); ?></span>
+                                    <span class="jk-meta"><?php echo esc_html__('No data cached yet', 'jinkang-awesomemotive-api-challenge'); ?></span>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <div class="jk-info-row">
+                            <div class="jk-info-label">
+                                <strong><?php echo esc_html__('WP-CLI Command:', 'jinkang-awesomemotive-api-challenge'); ?></strong>
+                            </div>
+                            <div class="jk-info-value">
+                                <code class="jk-code-block">wp jk-challenge refresh</code>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Data Table Card -->
+                <div class="jk-card jk-data-card">
+                    <div class="jk-card-header">
+                        <h2><?php echo esc_html__('Cached Data Preview', 'jinkang-awesomemotive-api-challenge'); ?></h2>
+                    </div>
+                    <div class="jk-card-body">
+                        <?php if ($data) : ?>
+                            <?php if (!empty($data['title'])) : ?>
+                                <h3 class="jk-data-title"><?php echo esc_html($data['title']); ?></h3>
+                            <?php endif; ?>
+                            
+                            <div class="jk-table-wrapper">
+                                <table class="widefat fixed striped jk-data-table">
+                                    <thead>
+                                        <tr>
+                                            <?php foreach (($data['headers'] ?? []) as $header) : ?>
+                                                <th><?php echo esc_html($header); ?></th>
+                                            <?php endforeach; ?>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach (($data['rows'] ?? []) as $row) : ?>
+                                            <tr>
+                                                <td><?php echo esc_html((string) $row['id']); ?></td>
+                                                <td><?php echo esc_html($row['fname']); ?></td>
+                                                <td><?php echo esc_html($row['lname']); ?></td>
+                                                <td><?php echo esc_html($row['email']); ?></td>
+                                                <td><?php echo esc_html($row['date']); ?></td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                            
+                            <div class="jk-table-footer">
+                                <p class="jk-meta">
+                                    <?php 
+                                    printf(
+                                        esc_html__('Showing %d records', 'jinkang-awesomemotive-api-challenge'),
+                                        count($data['rows'] ?? [])
+                                    ); 
+                                    ?>
+                                </p>
+                            </div>
+                        <?php else : ?>
+                            <div class="jk-empty-state">
+                                <span class="dashicons dashicons-database"></span>
+                                <h3><?php echo esc_html__('No Data Available', 'jinkang-awesomemotive-api-challenge'); ?></h3>
+                                <p><?php echo esc_html__('No cached data yet. Click the "Refresh Data" button above to fetch data from the API.', 'jinkang-awesomemotive-api-challenge'); ?></p>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
         </div>
+
+        <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const copyBtn = document.querySelector('.jk-copy-btn');
+            if (copyBtn) {
+                copyBtn.addEventListener('click', function() {
+                    const text = this.dataset.clipboard;
+                    navigator.clipboard.writeText(text).then(function() {
+                        const btn = document.querySelector('.jk-copy-btn');
+                        const original = btn.textContent;
+                        btn.textContent = '<?php echo esc_js(__('Copied!', 'jinkang-awesomemotive-api-challenge')); ?>';
+                        setTimeout(function() { btn.textContent = original; }, 2000);
+                    });
+                });
+            }
+        });
+        </script>
         <?php
     }
 }

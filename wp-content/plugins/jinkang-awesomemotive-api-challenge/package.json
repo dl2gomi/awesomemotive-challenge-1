@@ -3,11 +3,14 @@
     "version": "1.0.0",
     "private": true,
     "scripts": {
-      "build": "wp-scripts build assets/block/index.js",
-      "start": "wp-scripts start assets/block/index.js"
+        "build": "wp-scripts build assets/block/index.js assets/block/view.js --output-path=build",
+        "start": "wp-scripts start assets/block/index.js assets/block/view.js --output-path=build"
+    },
+    "dependencies": {
+        "react-data-table-component": "^7.7.0",
+        "styled-components": "^6.1.19"
     },
     "devDependencies": {
-      "@wordpress/scripts": "^27.8.0"
+        "@wordpress/scripts": "^27.8.0"
     }
-  }
-  
+}
