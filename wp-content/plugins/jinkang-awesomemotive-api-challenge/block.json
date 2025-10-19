@@ -13,7 +13,9 @@
         "showFname": { "type": "boolean", "default": true },
         "showLname": { "type": "boolean", "default": true },
         "showEmail": { "type": "boolean", "default": true },
-        "showDate": { "type": "boolean", "default": true }
+        "showDate": { "type": "boolean", "default": true },
+        "headerBg": { "type": "string", "default": "#667eea" },
+        "headerFg": { "type": "string", "default": "#ffffff" }
     },
     "supports": { "html": false }
 }

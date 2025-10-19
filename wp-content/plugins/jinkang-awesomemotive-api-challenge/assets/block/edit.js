@@ -1,39 +1,39 @@
 import { useEffect, useState, useMemo, createRoot, Fragment } from '@wordpress/element';
 import { InspectorControls, useBlockProps } from '@wordpress/block-editor';
-import { PanelBody, ToggleControl, Spinner, Notice } from '@wordpress/components';
+import { PanelBody, ToggleControl, Spinner, Notice, ColorPalette } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import DataTable from 'react-data-table-component';
 import { StyleSheetManager } from 'styled-components';
 
-const fetchData = async () => {
+const fetchData = async (signal) => {
   const config = window.JK_API_CHALLENGE || {};
-  
+
   if (!config.ajaxUrl || !config.action) {
-    console.error('JK_API_CHALLENGE not configured:', config);
     throw new Error(__('Configuration error: AJAX endpoint not available', 'jinkang-awesomemotive-api-challenge'));
   }
-  
+
   const { ajaxUrl, action, nonce } = config;
   const url = `${ajaxUrl}?action=${action}&_ajax_nonce=${nonce}`;
-  
-  console.log('Fetching data from:', url);
-  
-  const res = await window.fetch(url);
-  const json = await res.json();
-  
-  console.log('API Response:', json);
-  
-  if (json?.success) return json.data;
-  throw new Error(json?.data?.message || __('Failed to fetch data', 'jinkang-awesomemotive-api-challenge'));
+
+  try {
+    const res = await window.fetch(url, { signal });
+    if (!res.ok) {
+      throw new Error(__('Failed to fetch data', 'jinkang-awesomemotive-api-challenge'));
+    }
+    const json = await res.json();
+    if (json?.success) return json.data;
+    throw new Error(json?.data?.message || __('Failed to fetch data', 'jinkang-awesomemotive-api-challenge'));
+  } catch (e) {
+    if (e?.name === 'AbortError') {
+      // Swallow abort errors
+      throw e;
+    }
+    throw new Error(e?.message || __('Failed to fetch data', 'jinkang-awesomemotive-api-challenge'));
+  }
 };
 
-// Custom styles for the DataTable
+// Base styles for the DataTable
 const customStyles = {
-  table: {
-    style: {
-      minHeight: '300px',
-    },
-  },
   headRow: {
     style: {
       backgroundColor: '#667eea',
@@ -84,17 +84,24 @@ const customStyles = {
 
 // Shared Table Component for both editor and frontend
 function TableComponent({ attributes, isEditor = false }) {
-  const { showId, showFname, showLname, showEmail, showDate } = attributes;
+  const { showId, showFname, showLname, showEmail, showDate, headerBg, headerFg } = attributes;
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [styleTarget, setStyleTarget] = useState(null);
 
   useEffect(() => {
-    fetchData()
-      .then((d) => { setData(d); setError(''); })
-      .catch((e) => { setError(e.message); })
-      .finally(() => setLoading(false));
+    let isMounted = true;
+    const controller = new AbortController();
+    setLoading(true);
+    fetchData(controller.signal)
+      .then((d) => { if (isMounted) { setData(d); setError(''); } })
+      .catch((e) => { if (isMounted && e?.name !== 'AbortError') { setError(e.message); } })
+      .finally(() => { if (isMounted) setLoading(false); });
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
   }, []);
 
   useEffect(() => {
@@ -112,6 +119,43 @@ function TableComponent({ attributes, isEditor = false }) {
       }
     }
   }, [isEditor]);
+
+  const mergedStyles = useMemo(() => {
+    const bg = headerBg || '#667eea';
+    const fg = headerFg || '#ffffff';
+    // Compute border as a slightly darker shade of bg (fallback simple approach)
+    const border = (() => {
+      try {
+        const hex = bg.replace('#','');
+        if (hex.length === 6) {
+          const r = Math.max(0, parseInt(hex.slice(0,2), 16) - 20);
+          const g = Math.max(0, parseInt(hex.slice(2,4), 16) - 20);
+          const b = Math.max(0, parseInt(hex.slice(4,6), 16) - 20);
+          const toHex = (n) => n.toString(16).padStart(2, '0');
+          return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+        }
+      } catch(_) {}
+      return '#5568d3';
+    })();
+
+    return {
+      ...customStyles,
+      headRow: {
+        style: {
+          ...customStyles.headRow.style,
+          backgroundColor: bg,
+          color: fg,
+          borderBottom: `2px solid ${border}`,
+        }
+      },
+      headCells: {
+        style: {
+          ...customStyles.headCells.style,
+          color: fg,
+        }
+      }
+    };
+  }, [headerBg, headerFg]);
 
   const columns = useMemo(() => {
     const cols = [];
@@ -226,10 +270,10 @@ function TableComponent({ attributes, isEditor = false }) {
           data={data.rows || []}
           pagination
           paginationPerPage={10}
-          paginationRowsPerPageOptions={[10, 20, 50]}
+          paginationRowsPerPageOptions={[2, 10, 20, 50]}
           highlightOnHover
           pointerOnHover
-          customStyles={customStyles}
+          customStyles={mergedStyles}
           responsive
           dense
         />
@@ -273,6 +317,24 @@ export default function Edit({ attributes, setAttributes }) {
             label={__('Show Date', 'jinkang-awesomemotive-api-challenge')} 
             checked={!!attributes.showDate} 
             onChange={(v) => setAttributes({ showDate: !!v })} 
+          />
+        </PanelBody>
+        <PanelBody title={__('Styles', 'jinkang-awesomemotive-api-challenge')} initialOpen={false}>
+          <p style={{ marginBottom: '8px', fontSize: '13px', color: '#6b7280' }}>
+            {__('Header background', 'jinkang-awesomemotive-api-challenge')}
+          </p>
+          <ColorPalette
+            value={attributes.headerBg}
+            onChange={(color) => setAttributes({ headerBg: color || '#667eea' })}
+            enableAlpha={false}
+          />
+          <p style={{ margin: '12px 0 8px', fontSize: '13px', color: '#6b7280' }}>
+            {__('Header text', 'jinkang-awesomemotive-api-challenge')}
+          </p>
+          <ColorPalette
+            value={attributes.headerFg}
+            onChange={(color) => setAttributes({ headerFg: color || '#ffffff' })}
+            enableAlpha={false}
           />
         </PanelBody>
       </InspectorControls>

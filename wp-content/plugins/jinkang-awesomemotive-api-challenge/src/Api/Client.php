@@ -3,11 +3,16 @@ namespace Jinkang\AwesomemotiveApiChallenge\Api;
 
 class Client
 {
-    private const ENDPOINT = 'https://miusage.com/v1/challenge/1/';
+	public const DEFAULT_ENDPOINT = 'https://miusage.com/v1/challenge/1/';
 
     public function fetch(): array
     {
-        $response = wp_remote_get(self::ENDPOINT, [
+		$endpoint = esc_url_raw(get_option('jk_api_challenge_endpoint', self::DEFAULT_ENDPOINT));
+		if (!$endpoint || !filter_var($endpoint, FILTER_VALIDATE_URL)) {
+			$endpoint = self::DEFAULT_ENDPOINT;
+		}
+
+		$response = wp_remote_get($endpoint, [
             'timeout' => 10,
             'headers' => ['Accept' => 'application/json'],
         ]);
