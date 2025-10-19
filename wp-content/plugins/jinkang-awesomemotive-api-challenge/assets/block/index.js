@@ -1,8 +1,10 @@
 import { registerBlockType } from '@wordpress/blocks';
 import Edit from './edit';
 import './style.css';
+import metadata from '../../block.json';
 
-registerBlockType('jinkang/api-challenge-table', {
+registerBlockType(metadata.name, {
+  ...metadata,
   edit: Edit,
   save: () => null
 });

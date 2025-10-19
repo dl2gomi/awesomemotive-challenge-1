@@ -7,6 +7,7 @@
     "icon": "chart-bar",
     "description": "Displays remote API data from the Awesomemotive challenge.",
     "textdomain": "jinkang-awesomemotive-api-challenge",
+    "style": "file:./build/style-index.css",
     "attributes": {
         "showId": { "type": "boolean", "default": true },
         "showFname": { "type": "boolean", "default": true },

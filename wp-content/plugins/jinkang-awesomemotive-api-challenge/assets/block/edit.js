@@ -1,19 +1,39 @@
-import { useEffect, useState, useMemo } from '@wordpress/element';
+import { useEffect, useState, useMemo, createRoot, Fragment } from '@wordpress/element';
 import { InspectorControls, useBlockProps } from '@wordpress/block-editor';
 import { PanelBody, ToggleControl, Spinner, Notice } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import DataTable from 'react-data-table-component';
+import { StyleSheetManager } from 'styled-components';
 
 const fetchData = async () => {
-  const { ajaxUrl, action, nonce } = window.JK_API_CHALLENGE || {};
-  const res = await window.fetch(`${ajaxUrl}?action=${action}&_ajax_nonce=${nonce}`);
+  const config = window.JK_API_CHALLENGE || {};
+  
+  if (!config.ajaxUrl || !config.action) {
+    console.error('JK_API_CHALLENGE not configured:', config);
+    throw new Error(__('Configuration error: AJAX endpoint not available', 'jinkang-awesomemotive-api-challenge'));
+  }
+  
+  const { ajaxUrl, action, nonce } = config;
+  const url = `${ajaxUrl}?action=${action}&_ajax_nonce=${nonce}`;
+  
+  console.log('Fetching data from:', url);
+  
+  const res = await window.fetch(url);
   const json = await res.json();
+  
+  console.log('API Response:', json);
+  
   if (json?.success) return json.data;
   throw new Error(json?.data?.message || __('Failed to fetch data', 'jinkang-awesomemotive-api-challenge'));
 };
 
 // Custom styles for the DataTable
 const customStyles = {
+  table: {
+    style: {
+      minHeight: '300px',
+    },
+  },
   headRow: {
     style: {
       backgroundColor: '#667eea',
@@ -21,6 +41,7 @@ const customStyles = {
       fontSize: '14px',
       fontWeight: '600',
       borderBottom: '2px solid #5568d3',
+      minHeight: '52px',
     },
   },
   headCells: {
@@ -28,17 +49,23 @@ const customStyles = {
       color: '#ffffff',
       paddingLeft: '16px',
       paddingRight: '16px',
+      fontSize: '13px',
+      fontWeight: '600',
     },
   },
   rows: {
     style: {
       fontSize: '14px',
+      minHeight: '48px',
       '&:hover': {
         backgroundColor: '#f8f9ff',
-        transform: 'scale(1.002)',
-        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.08)',
-        transition: 'all 0.2s ease',
+        cursor: 'pointer',
       },
+    },
+    highlightOnHoverStyle: {
+      backgroundColor: '#f8f9ff',
+      borderBottomColor: '#FFFFFF',
+      outline: '1px solid #FFFFFF',
     },
   },
   cells: {
@@ -47,13 +74,21 @@ const customStyles = {
       paddingRight: '16px',
     },
   },
+  pagination: {
+    style: {
+      borderTop: '1px solid #e5e7eb',
+      minHeight: '56px',
+    },
+  },
 };
 
-export default function Edit({ attributes, setAttributes }) {
+// Shared Table Component for both editor and frontend
+function TableComponent({ attributes, isEditor = false }) {
   const { showId, showFname, showLname, showEmail, showDate } = attributes;
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [styleTarget, setStyleTarget] = useState(null);
 
   useEffect(() => {
     fetchData()
@@ -62,9 +97,22 @@ export default function Edit({ attributes, setAttributes }) {
       .finally(() => setLoading(false));
   }, []);
 
-  const blockProps = useBlockProps({ className: 'jk-api-table' });
+  useEffect(() => {
+    if (isEditor) {
+      // Find Gutenberg editor iframe dynamically
+      const iframe = document.querySelector('.block-editor-block-preview__content iframe') ||
+                     document.querySelector('.editor-styles-wrapper iframe') ||
+                     document.querySelector('.block-editor iframe');
 
-  // Build columns based on visibility settings
+      if (iframe?.contentDocument?.head) {
+        setStyleTarget(iframe.contentDocument.head);
+      } else {
+        // fallback if no iframe found
+        setStyleTarget(document.head);
+      }
+    }
+  }, [isEditor]);
+
   const columns = useMemo(() => {
     const cols = [];
     
@@ -113,8 +161,89 @@ export default function Edit({ attributes, setAttributes }) {
     return cols;
   }, [showId, showFname, showLname, showEmail, showDate, data]);
 
+  if (loading) {
+    return isEditor ? (
+      <div style={{ textAlign: 'center', padding: '40px' }}><Spinner /></div>
+    ) : (
+      <div style={{ textAlign: 'center', padding: '60px 20px' }}>
+        <div style={{ 
+          width: '48px', 
+          height: '48px', 
+          margin: '0 auto 20px', 
+          border: '4px solid #e5e7eb',
+          borderTopColor: '#667eea',
+          borderRadius: '50%',
+          animation: 'spin 0.8s linear infinite'
+        }}></div>
+        <p style={{ color: '#6b7280', margin: 0 }}>{__('Loading data...', 'jinkang-awesomemotive-api-challenge')}</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return isEditor ? (
+      <Notice status="error" isDismissible={false}>{error}</Notice>
+    ) : (
+      <div style={{ 
+        padding: '20px', 
+        backgroundColor: '#fee2e2', 
+        border: '1px solid #fecaca', 
+        borderRadius: '8px',
+        color: '#991b1b'
+      }}>
+        <strong>{__('Error:', 'jinkang-awesomemotive-api-challenge')}</strong> {error}
+      </div>
+    );
+  }
+
+  if (!data || columns.length === 0) {
+    const msg = isEditor 
+      ? __('Please enable at least one column in the block settings.', 'jinkang-awesomemotive-api-challenge')
+      : __('No data available', 'jinkang-awesomemotive-api-challenge');
+    return isEditor ? (
+      <Notice status="warning" isDismissible={false}>{msg}</Notice>
+    ) : (
+      <div style={{ 
+        padding: '40px', 
+        textAlign: 'center', 
+        backgroundColor: '#f9fafb', 
+        border: '2px dashed #e5e7eb',
+        borderRadius: '8px'
+      }}>
+        <p style={{ color: '#6b7280', margin: 0 }}>{msg}</p>
+      </div>
+    );
+  }
+
   return (
-    <div {...blockProps}>
+    <div style={{ marginTop: '20px' }}>
+      {data.title && <h3 style={{ marginBottom: '16px', color: '#1f2937' }}>{data.title}</h3>}
+  
+      {/* Choose correct target: iframe head in editor, normal document head in frontend */}
+      <StyleSheetManager target={isEditor ? styleTarget || document.head : document.head}>
+        <DataTable
+          columns={columns}
+          data={data.rows || []}
+          pagination
+          paginationPerPage={10}
+          paginationRowsPerPageOptions={[10, 20, 50]}
+          highlightOnHover
+          pointerOnHover
+          customStyles={customStyles}
+          responsive
+          dense
+        />
+      </StyleSheetManager>
+    </div>
+  );
+}
+
+// Editor Component
+export default function Edit({ attributes, setAttributes }) {
+  const blockProps = useBlockProps({ className: 'jk-api-table' });
+
+  return (
+    <Fragment>
       <InspectorControls>
         <PanelBody title={__('Column Visibility', 'jinkang-awesomemotive-api-challenge')} initialOpen>
           <p style={{ marginBottom: '12px', fontSize: '13px', color: '#6b7280' }}>
@@ -122,58 +251,71 @@ export default function Edit({ attributes, setAttributes }) {
           </p>
           <ToggleControl 
             label={__('Show ID', 'jinkang-awesomemotive-api-challenge')} 
-            checked={!!showId} 
+            checked={!!attributes.showId} 
             onChange={(v) => setAttributes({ showId: !!v })} 
           />
           <ToggleControl 
             label={__('Show First Name', 'jinkang-awesomemotive-api-challenge')} 
-            checked={!!showFname} 
+            checked={!!attributes.showFname} 
             onChange={(v) => setAttributes({ showFname: !!v })} 
           />
           <ToggleControl 
             label={__('Show Last Name', 'jinkang-awesomemotive-api-challenge')} 
-            checked={!!showLname} 
+            checked={!!attributes.showLname} 
             onChange={(v) => setAttributes({ showLname: !!v })} 
           />
           <ToggleControl 
             label={__('Show Email', 'jinkang-awesomemotive-api-challenge')} 
-            checked={!!showEmail} 
+            checked={!!attributes.showEmail} 
             onChange={(v) => setAttributes({ showEmail: !!v })} 
           />
           <ToggleControl 
             label={__('Show Date', 'jinkang-awesomemotive-api-challenge')} 
-            checked={!!showDate} 
+            checked={!!attributes.showDate} 
             onChange={(v) => setAttributes({ showDate: !!v })} 
           />
         </PanelBody>
       </InspectorControls>
 
-      {loading && <div style={{ textAlign: 'center', padding: '40px' }}><Spinner /></div>}
-      {error && <Notice status="error" isDismissible={false}>{error}</Notice>}
-
-      {data && columns.length > 0 && (
-        <div style={{ marginTop: '20px' }}>
-          {data.title && <h3 style={{ marginBottom: '16px', color: '#1f2937' }}>{data.title}</h3>}
-          <DataTable
-            columns={columns}
-            data={data.rows || []}
-            pagination
-            paginationPerPage={10}
-            paginationRowsPerPageOptions={[10, 20, 50]}
-            highlightOnHover
-            pointerOnHover
-            customStyles={customStyles}
-            responsive
-            dense
-          />
-        </div>
-      )}
-      
-      {data && columns.length === 0 && (
-        <Notice status="warning" isDismissible={false}>
-          {__('Please enable at least one column in the block settings.', 'jinkang-awesomemotive-api-challenge')}
-        </Notice>
-      )}
-    </div>
+      <div {...blockProps}>
+        <TableComponent attributes={attributes} isEditor={true} />
+      </div>
+    </Fragment>
   );
+}
+
+// Frontend initialization (only run on frontend, not in editor)
+if (typeof window !== 'undefined') {
+  const initFrontend = () => {
+    // Don't run in editor context
+    if (document.body.classList.contains('block-editor-page')) {
+      return;
+    }
+    
+    const blocks = document.querySelectorAll('.wp-block-jinkang-api-challenge-table[data-attributes]');
+    blocks.forEach(block => {
+      // Skip if already initialized
+      if (block.dataset.initialized) {
+        return;
+      }
+      
+      try {
+        const attributes = JSON.parse(block.dataset.attributes || '{}');
+        const root = createRoot(block);
+        root.render(<TableComponent attributes={attributes} isEditor={false} />);
+        block.dataset.initialized = 'true';
+      } catch (error) {
+        console.error('Error initializing block:', error);
+        const errorMsg = __('Error loading block', 'jinkang-awesomemotive-api-challenge');
+        block.innerHTML = `<p style="color: red;">${errorMsg}</p>`;
+      }
+    });
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initFrontend);
+  } else {
+    // Run immediately if DOM is ready, or wait a bit for React to render
+    setTimeout(initFrontend, 100);
+  }
 }
