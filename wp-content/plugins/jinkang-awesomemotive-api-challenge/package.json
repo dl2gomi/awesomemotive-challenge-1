@@ -1,0 +1,17 @@
+{
+  "name": "jinkang-awesomemotive-api-challenge",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+      "build": "wp-scripts build assets/block/index.js --output-path=build",
+      "start": "wp-scripts start assets/block/index.js --output-path=build"
+  },
+  "dependencies": {
+    "react-data-table-component": "^7.7.0",
+    "styled-components": "^5.3.11"
+  },
+  "devDependencies": {
+      "@wordpress/scripts": "^27.8.0",
+      "babel-plugin-styled-components": "^2.1.4"
+  }
+}
