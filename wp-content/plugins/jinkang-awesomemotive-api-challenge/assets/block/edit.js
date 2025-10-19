@@ -270,7 +270,7 @@ function TableComponent({ attributes, isEditor = false }) {
           data={data.rows || []}
           pagination
           paginationPerPage={10}
-          paginationRowsPerPageOptions={[2, 10, 20, 50]}
+          paginationRowsPerPageOptions={[10, 20, 50]}
           highlightOnHover
           pointerOnHover
           customStyles={mergedStyles}
